@@ -47,6 +47,7 @@ extension AppModel {
             let sessionID = UUID()
             simulationSessionID = sessionID
             simulatedCoordinate = coordinate
+            rememberLastSpoof(coordinate)
             UIApplication.shared.isIdleTimerDisabled = true
             SimulationNotificationMonitor.shared.beginSession(sessionID)
 
@@ -86,6 +87,9 @@ extension AppModel {
         let sessionID = simulationSessionID
         isChangingSimulation = true
         isStoppingSimulation = true
+        stopDriveTasks()
+        stopGuardLoop()
+        clearRememberedSpoof()
         simulationSessionID = nil
         resendTask?.cancel()
         resendTask = nil
@@ -117,7 +121,7 @@ extension AppModel {
         isChangingSimulation = false
     }
 
-    func beginResendLoop(for sessionID: UUID) {
+    func beginResendLoopLegacy(for sessionID: UUID) {
         guard !cellularHandoffState.pausesLocationWrites else { return }
         resendTask?.cancel()
         resendTask = Task { [weak self] in

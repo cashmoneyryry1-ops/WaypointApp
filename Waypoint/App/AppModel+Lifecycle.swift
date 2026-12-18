@@ -10,10 +10,12 @@ extension AppModel {
 
         if SimulationNotificationMonitor.shared.consumeStaleSessionMarker() {
             publishSimulationEvent(.connectionLost)
+            if rememberedSpoof() == nil {
             presentError(
                 title: "Previous Spoof Session Ended",
                 message: "Waypoint was closed while spoofing. The developer connection is no longer being maintained, so verify your location before continuing."
             )
+            }
         }
 
         if !PairingFileStore.exists {
@@ -134,6 +136,8 @@ extension AppModel {
         }
         guard cellularLaunchOperationID == nil else { return }
         guard !cellularHandoffState.pausesLocationWrites else { return }
+        resumeSavedSpoofIfNeeded()
+        guard guardTask == nil else { return }
         guard let coordinate = simulatedCoordinate,
               let sessionID = simulationSessionID else { return }
 

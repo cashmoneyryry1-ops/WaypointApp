@@ -22,6 +22,18 @@ final class AppModel: ObservableObject {
     @Published var alert: AppAlert?
     @Published var isSetupPresented = false
     @Published var isCellularStartPresented = false
+    @Published var routeTab: RouteTab = .point
+    @Published var routePoints: [RoutePoint] = []
+    @Published var plannedRoute: RoutePlan?
+    @Published var routePlanVersion = 0
+    @Published var isPlanningRoute = false
+    @Published var routeStatus: RouteStatus?
+    @Published var driveMode: DriveModeKind?
+    @Published var isRoutePaused = false
+    @Published var driveSettings = DriveSettings.load()
+    @Published var savedRoutes = SavedRouteStore.load()
+    @Published var guardAlert: String?
+    @Published var guardRetrying = false
     @Published var backgroundKeepAliveEnabled: Bool {
         didSet {
             UserDefaults.standard.set(backgroundKeepAliveEnabled, forKey: Self.keepAliveKey)
@@ -54,6 +66,10 @@ final class AppModel: ObservableObject {
     var disconnectAlertsPreference = false
     var hasStoredDisconnectAlertsPreference = false
     var notificationSettingsOperationID: UUID?
+    var driveEngine: RouteDriveEngine?
+    var driveTask: Task<Void, Never>?
+    var guardTask: Task<Void, Never>?
+    var driveElapsed: Double = 0
     private static let keepAliveKey = "backgroundKeepAliveEnabled"
     static let disconnectAlertsKey = "disconnectAlertsEnabled"
     static let pairingCallbackScheme = "waypoint-pairing-c7f2e8b4"

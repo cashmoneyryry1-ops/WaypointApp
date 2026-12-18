@@ -62,6 +62,9 @@ struct MapSpoofView: View {
                 placeSearch.cancelAll()
                 placeSearch.clearSuggestions()
             }
+            .onChange(of: model.routePlanVersion) { _, _ in
+                fitCameraToRoute()
+            }
             .onDisappear {
                 searchTask?.cancel()
                 eventDismissTask?.cancel()

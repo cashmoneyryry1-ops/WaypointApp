@@ -158,16 +158,19 @@ extension MapSpoofView {
                 guard searchOperationID == operationID else { return }
 
                 let coordinate = item.placemark.coordinate
-                select(coordinate)
-
-                withAnimation(.easeInOut(duration: 0.35)) {
-                    cameraPosition = .region(
-                        MKCoordinateRegion(
-                            center: coordinate,
-                            latitudinalMeters: 2_000,
-                            longitudinalMeters: 2_000
+                if model.routeTab == .point {
+                    select(coordinate)
+                    withAnimation(.easeInOut(duration: 0.35)) {
+                        cameraPosition = .region(
+                            MKCoordinateRegion(
+                                center: coordinate,
+                                latitudinalMeters: 2_000,
+                                longitudinalMeters: 2_000
+                            )
                         )
-                    )
+                    }
+                } else {
+                    model.addRoutePoint(SelectedCoordinate(coordinate), label: item.name ?? fallbackName)
                 }
 
                 isSearchPresented = false

@@ -13,6 +13,8 @@ extension MapSpoofView {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
+                guardBanner
+
                 if let active = model.simulatedCoordinate {
                     activeBanner(active)
                         .transition(.opacity)
@@ -20,6 +22,13 @@ extension MapSpoofView {
             }
             .padding(.top, 8)
             .padding(.horizontal)
+
+            HStack {
+                Spacer()
+                sideTabs
+                    .padding(.trailing, 8)
+            }
+            .padding(.top, 132)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             controls
@@ -152,14 +161,53 @@ extension MapSpoofView {
     private var map: some View {
         MapReader { proxy in
             Map(position: $cameraPosition, interactionModes: .all) {
-                if let active = model.simulatedCoordinate,
-                   active != selection {
-                    Marker("Active spoof", coordinate: active.coreLocationCoordinate)
-                        .tint(.blue)
-                }
+                if model.routeTab == .point {
+                    if let active = model.simulatedCoordinate,
+                       active != selection {
+                        Marker("Active spoof", coordinate: active.coreLocationCoordinate)
+                            .tint(.blue)
+                    }
 
-                Annotation("Selected location", coordinate: selection.coreLocationCoordinate, anchor: .bottom) {
-                    draggablePin(proxy: proxy)
+                    Annotation("Selected location", coordinate: selection.coreLocationCoordinate, anchor: .bottom) {
+                        draggablePin(proxy: proxy)
+                    }
+                } else {
+                    if let plan = model.plannedRoute {
+                        MapPolyline(coordinates: plan.polyline)
+                            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        ForEach(plan.events) { event in
+                            Annotation(
+                                event.title,
+                                coordinate: CLLocationCoordinate2D(latitude: event.latitude, longitude: event.longitude),
+                                anchor: .center
+                            ) {
+                                Image(systemName: event.symbol)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(event.kind == "signal" ? Color.green : Color.red)
+                                    .padding(4)
+                                    .background(Circle().fill(.white))
+                                    .overlay(Circle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5))
+                                    .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+                            }
+                        }
+                    }
+
+                    if let active = model.simulatedCoordinate {
+                        Marker("Spoof", systemImage: "location.fill", coordinate: active.coreLocationCoordinate)
+                            .tint(.blue)
+                    }
+
+                    ForEach(Array(model.routePoints.enumerated()), id: \.element.id) { index, point in
+                        Annotation("Point \(index + 1)", coordinate: point.coordinate, anchor: .center) {
+                            Text("\(index + 1)")
+                                .font(.caption.bold())
+                                .foregroundStyle(.white)
+                                .frame(width: 24, height: 24)
+                                .background(Circle().fill(Color.accentColor))
+                                .overlay(Circle().strokeBorder(.white, lineWidth: 1.8))
+                                .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                        }
+                    }
                 }
             }
             .mapStyle(.standard(elevation: .realistic))
@@ -171,7 +219,11 @@ extension MapSpoofView {
             .coordinateSpace(name: "WaypointMap")
             .onTapGesture { point in
                 guard let coordinate = proxy.convert(point, from: .local) else { return }
-                select(coordinate)
+                if model.routeTab == .point {
+                    select(coordinate)
+                } else {
+                    model.addRoutePoint(SelectedCoordinate(coordinate))
+                }
             }
             .onMapCameraChange(frequency: .onEnd) { context in
                 visibleRegion = context.region

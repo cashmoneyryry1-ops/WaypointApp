@@ -1,7 +1,16 @@
 import SwiftUI
 
 extension MapSpoofView {
+    @ViewBuilder
     var controls: some View {
+        if model.routeTab == .point {
+            pointControls
+        } else {
+            RoutePanelView()
+        }
+    }
+
+    var pointControls: some View {
         VStack(spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {

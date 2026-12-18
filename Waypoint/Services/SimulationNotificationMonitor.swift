@@ -13,12 +13,13 @@ final class SimulationNotificationMonitor {
     static let shared = SimulationNotificationMonitor()
 
     private static let activeSessionMarkerKey = "activeSimulationSessionID"
-    private static let watchdogDelay: TimeInterval = 30
+    private static let watchdogDelay: TimeInterval = 8
 
     private let center = UNUserNotificationCenter.current()
     private var activeSessionID: UUID?
     private var refreshGeneration = UUID()
     private var pendingWatchdogIDs = Set<String>()
+    private var guardNotificationIDs: [String] = []
     private var alertsEnabled = false
 
     private init() {}
@@ -173,6 +174,43 @@ final class SimulationNotificationMonitor {
 
         invalidateInMemorySession(clearMarker: true)
         return true
+    }
+
+    func reportGuardDisconnect(pointText: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "Disconnection error"
+        content.body = "The spoof connection dropped. Your iPhone may show its real location. Last spoof point: \(pointText). Waypoint is retrying automatically."
+        content.sound = .default
+        if #available(iOS 15.0, *) { content.interruptionLevel = .timeSensitive }
+        let requestID = "app.waypoint.guard-disconnect.\(UUID().uuidString)"
+        guardNotificationIDs.append(requestID)
+        let request = UNNotificationRequest(identifier: requestID, content: content, trigger: nil)
+        Task { [weak self] in
+            guard let self, await self.notificationsAreAuthorized() else { return }
+            try? await self.center.add(request)
+        }
+    }
+
+    func clearGuardAlert() {
+        center.removePendingNotificationRequests(withIdentifiers: guardNotificationIDs)
+        center.removeDeliveredNotifications(withIdentifiers: guardNotificationIDs)
+        guardNotificationIDs.removeAll()
+    }
+
+    func sendTestAlert() {
+        let content = UNMutableNotificationContent()
+        content.title = "Test: Disconnection error"
+        content.body = "This is how the warning looks if the spoof connection drops."
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "app.waypoint.guard-test.\(UUID().uuidString)",
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        )
+        Task { [weak self] in
+            guard let self, await self.notificationsAreAuthorized() else { return }
+            try? await self.center.add(request)
+        }
     }
 
     private func notificationsAreAuthorized() async -> Bool {
