@@ -157,6 +157,7 @@ extension AppModel {
                 if case .handoff = cellularLaunchState {
                     cellularLaunchState = .succeeded
                 }
+                beginPendingRouteDriveIfNeeded(sessionID: sessionID)
             } catch {
                 guard !Task.isCancelled,
                       cellularHandoffOperationID == operationID,

@@ -70,6 +70,7 @@ final class AppModel: ObservableObject {
     var driveTask: Task<Void, Never>?
     var guardTask: Task<Void, Never>?
     var driveElapsed: Double = 0
+    var pendingRouteDriveMode: DriveModeKind?
     private static let keepAliveKey = "backgroundKeepAliveEnabled"
     static let disconnectAlertsKey = "disconnectAlertsEnabled"
     static let pairingCallbackScheme = "waypoint-pairing-c7f2e8b4"

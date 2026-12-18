@@ -69,6 +69,7 @@ extension AppModel {
             beginResendLoop(for: sessionID)
             cellularLaunchTask = nil
             cellularLaunchState = .succeeded
+            beginPendingRouteDriveIfNeeded(sessionID: sessionID)
         } catch is CancellationError {
             return
         } catch {

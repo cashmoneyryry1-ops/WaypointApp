@@ -85,7 +85,7 @@ struct RouteLibrarySheet: View {
                     Button("Send test disconnect alert") {
                         model.sendTestDisconnectAlert()
                     }
-                    Text("Waypoint 1.1.0 (build 14) · traffic data \(TrafficData.shared.generated.isEmpty ? "missing" : TrafficData.shared.generated)")
+                    Text("Waypoint 1.1.0 (build 15) · traffic data \(TrafficData.shared.generated.isEmpty ? "missing" : TrafficData.shared.generated)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

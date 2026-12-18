@@ -100,14 +100,28 @@ extension AppModel {
             presentError(title: "Spoof Is Active", message: "Press Stop to end the current spoof before starting a trip.")
             return
         }
-        if !isReady {
-            await prepareDevice()
-        }
-        guard isReady else {
-            isSetupPresented = true
+        guard let first = plan.steps.first else { return }
+        if case .offline = CellularPathMonitor.shared.activeConnection {
+            presentError(title: "No Internet Connection", message: "Connect to Wi-Fi or mobile data, then tap Start again.")
             return
         }
 
+        // Use the same guided start as the Point tab. It checks LocalDevVPN,
+        // turns it on when needed, prepares the device, then starts the route.
+        pendingRouteDriveMode = mode
+        refreshLocalDevVPNAvailability()
+        beginAdaptiveLaunch(at: SelectedCoordinate(latitude: first.startLat, longitude: first.startLon))
+    }
+
+    /// Called by the guided start as soon as the spoof session is live.
+    func beginPendingRouteDriveIfNeeded(sessionID: UUID) {
+        guard let mode = pendingRouteDriveMode else { return }
+        guard let plan = plannedRoute, !plan.steps.isEmpty else {
+            pendingRouteDriveMode = nil
+            return
+        }
+        guard simulationSessionID == sessionID, simulatedCoordinate != nil else { return }
+        pendingRouteDriveMode = nil
         let engine = RouteDriveEngine(
             plan: plan,
             mode: mode,
@@ -115,33 +129,15 @@ extension AppModel {
             timings: LightTimingStore.shared.overrides,
             data: TrafficData.shared
         )
-        let first = engine.currentCoordinate()
-        do {
-            try await bridge.setLocation(first)
-        } catch {
-            invalidateConnectionReadiness()
-            isSetupPresented = true
-            presentError(title: "Location Simulation Failed", error: error)
-            return
-        }
-
         driveEngine = engine
         driveMode = mode
         driveElapsed = 0
         isRoutePaused = false
-        let sessionID = UUID()
-        simulationSessionID = sessionID
-        simulatedCoordinate = first
-        rememberLastSpoof(first)
-        UIApplication.shared.isIdleTimerDisabled = true
-        SimulationNotificationMonitor.shared.beginSession(sessionID)
-        if backgroundKeepAliveEnabled {
-            try? BackgroundKeepAlive.shared.start()
-        }
+        simulatedCoordinate = engine.currentCoordinate()
         routeStatus = engine.status(paused: false)
-        publishSimulationEvent(.started, coordinate: first)
         beginGuardLoop(for: sessionID)
         startDriveTickLoop(sessionID: sessionID)
+        finishCellularLaunch()
     }
 
     func toggleRoutePause() {

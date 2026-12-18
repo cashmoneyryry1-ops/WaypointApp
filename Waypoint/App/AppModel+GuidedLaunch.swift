@@ -77,6 +77,7 @@ extension AppModel {
         if needsBridgeCleanup, let operationID {
             pendingCellularCoordinate = nil
             pendingLaunchRoute = nil
+            pendingRouteDriveMode = nil
             cellularLaunchState = .idle
             isCellularStartPresented = false
             didLeaveForLocalDevVPN = false
@@ -95,6 +96,7 @@ extension AppModel {
         cellularLaunchOperationID = nil
         pendingCellularCoordinate = nil
         pendingLaunchRoute = nil
+        pendingRouteDriveMode = nil
         cellularLaunchState = .idle
         isCellularStartPresented = false
         didLeaveForLocalDevVPN = false
@@ -133,6 +135,7 @@ extension AppModel {
         cellularLaunchOperationID = nil
         pendingCellularCoordinate = nil
         pendingLaunchRoute = nil
+        pendingRouteDriveMode = nil
         cellularLaunchState = .idle
         isCellularStartPresented = false
         didLeaveForLocalDevVPN = false
