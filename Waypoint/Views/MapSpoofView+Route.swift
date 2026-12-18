@@ -6,7 +6,7 @@ struct RoutePanelView: View {
     @EnvironmentObject var model: AppModel
     @State private var showLibrary = false
     @State private var showLights = false
-    @State private var showOptions = false
+    @State var showOptions = false
     @State private var showSaveAlert = false
     @State private var saveName = ""
 
@@ -35,6 +35,9 @@ struct RoutePanelView: View {
         .background(.ultraThinMaterial)
         .onChange(of: model.driveSettings) { _, newValue in
             newValue.save()
+        }
+        .onChange(of: model.driveSettings.antiArrivalMinutes) { _, value in
+            model.applyAntiArrivalMinutes(value)
         }
         .sheet(isPresented: $showLibrary) {
             RouteLibrarySheet().environmentObject(model)
@@ -104,11 +107,15 @@ struct RoutePanelView: View {
             } else if model.routePoints.isEmpty {
                 Text(model.routeTab == .trip
                      ? "Tap the map or search to add a start and a destination."
-                     : "Tap the map or search to add at least two points, then set your speed.")
+                     : (model.driveSettings.antiStartFromLocation
+                        ? "Search or tap the map to set your destination."
+                        : "Tap the map or search to add at least two points, then set your speed."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if model.routePoints.count == 1 {
-                Text("Add one more point to plan the route.")
+                Text(model.routeTab == .antiSpeed && model.driveSettings.antiStartFromLocation
+                     ? "Destination set. Start uses your current location as the start."
+                     : "Add one more point to plan the route.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -185,54 +192,16 @@ struct RoutePanelView: View {
         }
     }
 
-    private var antiSpeedOptions: some View {
-        DisclosureGroup(isExpanded: $showOptions) {
-            VStack(alignment: .leading, spacing: 8) {
-                Stepper(value: $model.driveSettings.antiBaseSpeed, in: 5...85, step: 5) {
-                    Text("Base speed: \(Int(model.driveSettings.antiBaseSpeed)) mph")
-                        .font(.caption)
-                }
-                Stepper(value: $model.driveSettings.antiBuffer, in: 0...15, step: 1) {
-                    Text("Buffer: +\(Int(model.driveSettings.antiBuffer)) mph")
-                        .font(.caption)
-                }
-                Toggle("Random inside the range", isOn: $model.driveSettings.antiRandomRange)
-                    .font(.caption)
-                Picker("Duration", selection: $model.driveSettings.antiDurationMinutes) {
-                    Text("Route length").tag(0.0)
-                    Text("10 min").tag(10.0)
-                    Text("20 min").tag(20.0)
-                    Text("30 min").tag(30.0)
-                    Text("45 min").tag(45.0)
-                    Text("60 min").tag(60.0)
-                }
-                .font(.caption)
-                Toggle("Loop route (back and forth)", isOn: $model.driveSettings.loopRoute)
-                    .font(.caption)
-                Toggle("GPS realism (lane + drift)", isOn: $model.driveSettings.gpsRealism)
-                    .font(.caption)
-            }
-            .padding(.top, 4)
-        } label: {
-            Text("Speed: \(antiSpeedSummary)")
-                .font(.caption.weight(.semibold))
-        }
-    }
-
-    private var antiSpeedSummary: String {
-        let base = Int(model.driveSettings.antiBaseSpeed)
-        let buffer = Int(model.driveSettings.antiBuffer)
-        let speed = model.driveSettings.antiRandomRange ? "\(base)–\(base + buffer) mph" : "\(base) mph"
-        let minutes = Int(model.driveSettings.antiDurationMinutes)
-        return minutes > 0 ? "\(speed) · \(minutes) min" : "\(speed) · full route"
-    }
-
     // MARK: - Buttons
 
     private var startButton: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button {
-                Task { await model.startRouteDrive(mode: model.routeTab == .trip ? .trip : .antiSpeed) }
+                if usesMyLocationStart {
+                    Task { await model.startAntiSpeedFromMyLocation() }
+                } else {
+                    Task { await model.startRouteDrive(mode: model.routeTab == .trip ? .trip : .antiSpeed) }
+                }
             } label: {
                 Label(model.routeTab == .trip ? "Start trip" : "Start Anti-Speed", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
@@ -240,7 +209,7 @@ struct RoutePanelView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(
-                model.plannedRoute == nil ||
+                (usesMyLocationStart ? model.routePoints.isEmpty : model.plannedRoute == nil) ||
                 model.isPlanningRoute ||
                 model.isChangingSimulation ||
                 model.isPreparing ||
@@ -288,6 +257,9 @@ struct RoutePanelView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.large)
             }
+            if model.driveMode == .antiSpeed, model.driveSettings.antiArrivalMinutes > 0 {
+                antiSpeedArrivalRow
+            }
             Text("Stop restores the real GPS. End & Hold keeps spoofing at the current point.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -327,6 +299,9 @@ struct RoutePanelView: View {
     private func etaText(_ plan: RoutePlan) -> String {
         let speed: Double
         if model.routeTab == .antiSpeed {
+            if model.driveSettings.antiArrivalMinutes > 0 {
+                return "~\(Int(model.driveSettings.antiArrivalMinutes))m"
+            }
             speed = max(5, model.driveSettings.antiBaseSpeed) * 0.44704
         } else {
             speed = 10.0

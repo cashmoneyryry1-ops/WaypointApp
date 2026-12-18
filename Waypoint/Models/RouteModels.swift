@@ -138,6 +138,33 @@ struct DriveSettings: Codable, Equatable {
     var loopRoute: Bool = false
     var gpsRealism: Bool = true
     var schoolZonesActive: Bool = true
+    var antiStartSpeed: Double = 50
+    var antiArrivalMinutes: Double = 0
+    var antiStartFromLocation: Bool = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profile = try c.decodeIfPresent(DriverProfile.self, forKey: .profile) ?? .normal
+        overLimitMax = try c.decodeIfPresent(Double.self, forKey: .overLimitMax) ?? 5
+        antiBaseSpeed = try c.decodeIfPresent(Double.self, forKey: .antiBaseSpeed) ?? 50
+        antiBuffer = try c.decodeIfPresent(Double.self, forKey: .antiBuffer) ?? 5
+        antiRandomRange = try c.decodeIfPresent(Bool.self, forKey: .antiRandomRange) ?? true
+        antiDurationMinutes = try c.decodeIfPresent(Double.self, forKey: .antiDurationMinutes) ?? 0
+        loopRoute = try c.decodeIfPresent(Bool.self, forKey: .loopRoute) ?? false
+        gpsRealism = try c.decodeIfPresent(Bool.self, forKey: .gpsRealism) ?? true
+        schoolZonesActive = try c.decodeIfPresent(Bool.self, forKey: .schoolZonesActive) ?? true
+        antiStartSpeed = try c.decodeIfPresent(Double.self, forKey: .antiStartSpeed) ?? antiBaseSpeed
+        antiArrivalMinutes = try c.decodeIfPresent(Double.self, forKey: .antiArrivalMinutes) ?? 0
+        antiStartFromLocation = try c.decodeIfPresent(Bool.self, forKey: .antiStartFromLocation) ?? true
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case profile, overLimitMax, antiBaseSpeed, antiBuffer, antiRandomRange
+        case antiDurationMinutes, loopRoute, gpsRealism, schoolZonesActive
+        case antiStartSpeed, antiArrivalMinutes, antiStartFromLocation
+    }
 
     static let storageKey = "customDriveSettingsV1"
 

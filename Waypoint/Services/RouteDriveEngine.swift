@@ -38,8 +38,9 @@ final class RouteDriveEngine {
 
     private var overForStep = -1
     private var overForValue = 0.0
-    private var antiRedrawIn = 0.0
-    private var antiSpeedMps = 0.0
+    var antiRedrawIn = 0.0
+    var antiSpeedMps = 0.0
+    var targetArrivalMinutes: Double = 0
 
     private var jitterEast = 0.0
     private var jitterNorth = 0.0
@@ -65,6 +66,10 @@ final class RouteDriveEngine {
         self.rng = SplitMix64(seed: seed)
         let first = plan.steps.first
         lastCoordinate = SelectedCoordinate(latitude: first?.startLat ?? 0, longitude: first?.startLon ?? 0)
+        targetArrivalMinutes = max(0, settings.antiArrivalMinutes)
+        if mode == .antiSpeed {
+            speedMps = min(85, max(5, settings.antiStartSpeed)) * Self.mphToMps
+        }
     }
 
     // MARK: - Public loop
@@ -155,16 +160,9 @@ final class RouteDriveEngine {
 
     // MARK: - Speeds
 
-    private func desiredMps(for step: RouteStep) -> Double {
+    func desiredMps(for step: RouteStep) -> Double {
         if mode == .antiSpeed {
-            if antiRedrawIn <= 0 {
-                antiRedrawIn = rng.range(8, 15)
-                let base = max(5, settings.antiBaseSpeed)
-                let buffer = max(0, settings.antiBuffer)
-                let mph = settings.antiRandomRange ? base + rng.unit() * buffer : base
-                antiSpeedMps = mph * Self.mphToMps
-            }
-            return antiSpeedMps
+            return antiSpeedDesiredMps()
         }
         if overForStep != stepIndex {
             overForStep = stepIndex
@@ -272,14 +270,11 @@ final class RouteDriveEngine {
         status.speedMph = speedMps / Self.mphToMps
 
         if stepIndex < plan.steps.count {
-            let step = plan.steps[stepIndex]
-            status.limitMph = step.limitMph
             if mode == .antiSpeed {
-                let base = Int(settings.antiBaseSpeed.rounded())
-                let buffer = Int(settings.antiBuffer.rounded())
-                status.speedRangeText = settings.antiRandomRange ? "\(base)–\(base + buffer) mph" : "\(base) mph fixed"
-                status.limitMph = base
+                applyAntiSpeedStatus(to: &status)
             } else {
+                let step = plan.steps[stepIndex]
+                status.limitMph = step.limitMph
                 let maxOver = max(0, min(profile.overMax, settings.overLimitMax))
                 let minOver = min(profile.overMin, maxOver)
                 status.speedRangeText = "limit +\(Int(minOver))–\(Int(maxOver)) mph"
@@ -341,8 +336,12 @@ final class RouteDriveEngine {
             status.nextDistanceM = remaining
         }
 
-        let etaSpeed = max(4.0, min(28.0, speedMps > 2 ? speedMps : desiredMps(for: plan.steps[min(stepIndex, plan.steps.count - 1)])))
-        status.etaSeconds = remaining / etaSpeed
+        if mode == .antiSpeed {
+            applyAntiSpeedETA(to: &status)
+        } else {
+            let etaSpeed = max(4.0, min(28.0, speedMps > 2 ? speedMps : desiredMps(for: plan.steps[min(stepIndex, plan.steps.count - 1)])))
+            status.etaSeconds = remaining / etaSpeed
+        }
         return status
     }
 
